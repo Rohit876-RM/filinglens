@@ -12,9 +12,11 @@ import {
   Sun,
   Moon,
   X,
+  LogOut,
 } from 'lucide-react';
 import { BrandLogoMark, EASE_PREMIUM } from '../motion/MotionPrimitives';
 import type { Theme } from '../../hooks/useTheme';
+import type { AuthSession } from '../LandingLoginPage';
 
 export type NavSection = 'overview' | 'financials' | 'timeline' | 'quality' | 'explorer';
 
@@ -30,6 +32,8 @@ interface SidebarProps {
   theme: Theme;
   onToggleTheme: () => void;
   companyName: string;
+  session: AuthSession | null;
+  onSignOut: () => void;
 }
 
 const NAV_GROUPS: Array<{
@@ -65,6 +69,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   theme,
   onToggleTheme,
   companyName,
+  session,
+  onSignOut,
 }) => {
   const renderSidebarContent = (isMobile: boolean) => {
     const isNarrow = !isMobile && collapsed;
@@ -244,6 +250,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <PanelLeftClose className="w-4 h-4 shrink-0" />
               )}
               {!isNarrow && <span className="truncate">Collapse Sidebar</span>}
+            </button>
+          )}
+
+          {session && (
+            <button
+              type="button"
+              onClick={() => {
+                onSignOut();
+                if (isMobile) onCloseMobile();
+              }}
+              title={isNarrow ? `Sign out (${session.name})` : undefined}
+              className={`w-full flex items-center rounded-xl text-xs font-medium text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer ${
+                isNarrow ? 'justify-center p-2.5' : 'gap-2.5 px-3 py-2'
+              }`}
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              {!isNarrow && (
+                <span className="truncate flex-1 text-left">
+                  Sign out ({session.mode === 'guest' ? 'Guest' : session.name})
+                </span>
+              )}
             </button>
           )}
         </div>

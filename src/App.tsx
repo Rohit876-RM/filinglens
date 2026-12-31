@@ -14,10 +14,29 @@ import { DataQualityCentre } from './components/DataQualityCentre';
 import { FilingExplorer } from './components/FilingExplorer';
 import { EvidenceDrawer } from './components/EvidenceDrawer';
 import { DatasetModal } from './components/DatasetModal';
+import { LandingLoginPage, type AuthSession } from './components/LandingLoginPage';
 import { pageTransition, ProcessingSkeleton } from './components/motion/MotionPrimitives';
+
+const SESSION_KEY = 'filinglens-demo-session';
+
+function loadSavedSession(): AuthSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthSession>;
+    if ((parsed.mode === 'demo' || parsed.mode === 'guest') && typeof parsed.name === 'string') {
+      return { mode: parsed.mode, name: parsed.name, email: parsed.email ?? null };
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null;
+}
 
 export default function App() {
   const { theme, isDark, toggleTheme } = useTheme();
+  const [session, setSession] = React.useState<AuthSession | null>(() => loadSavedSession());
   const [rawInput, setRawInput] = React.useState<string | unknown>(defaultRawDataset);
   const [datasetLabel, setDatasetLabel] = React.useState<string>('filings.json (default)');
   const [activeSection, setActiveSection] = React.useState<NavSection>('overview');
@@ -69,10 +88,47 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleEnterApp = (nextSession: AuthSession) => {
+    setSession(nextSession);
+    try {
+      window.localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+    } catch {
+      // Ignore storage write errors
+    }
+  };
+
+  const handleSignOut = () => {
+    setSession(null);
+    setInspectedFiling(null);
+    try {
+      window.localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const hasFatalError =
     result.status === 'empty' ||
     result.status === 'invalid_json' ||
     result.status === 'invalid_structure';
+
+  if (!session) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <LandingLoginPage
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onEnterApp={handleEnterApp}
+          stats={{
+            rawCount: result.stats.rawCount,
+            fySpan: result.financialYears.length,
+            unresolvedCount: result.stats.unresolvedAnomalyCount,
+            companyName: result.company.name,
+          }}
+        />
+      </MotionConfig>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -89,6 +145,8 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
           companyName={result.company.name}
+          session={session}
+          onSignOut={handleSignOut}
         />
 
         <div className="flex-1 flex flex-col min-w-0">
